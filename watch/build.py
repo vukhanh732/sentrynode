@@ -32,6 +32,8 @@ def article(text):
     # Images are off so a pasted link can't make a visitor's browser fetch it.
     markdown = MarkdownIt("commonmark", {"html": False}).disable("image")
     html = re.sub(r"(</?h)2>", r"\g<1>3>", markdown.render(body))
+    # Long log lines scroll sideways on phones, so keyboards must be able to reach them.
+    html = html.replace("<pre>", '<pre tabindex="0">')
     return (
         f'<article class="case"><h2>{escape(fields["title"])}</h2>'
         f'<p class="small">{escape(fields["date"])} · {LABELS[fields["data"]]}</p><div class="prose">{html}</div></article>'

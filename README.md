@@ -10,7 +10,7 @@ The public demo shows sample alerts and may take time to wake up. To send your o
 
 A decoy SSH server records what visitors type, SentryNode detects the attacks, and a static site shows the result.
 
-[Open the site](https://vukhanh732.github.io/sentrynode/). It shows **sample data only**: I made up the attacks, then ran them through the real parser, rules and export. The decoy has never been open to the internet.
+[Open the site](https://vukhanh732.github.io/sentrynode/) or [read an investigation](https://vukhanh732.github.io/sentrynode/investigations.html). It shows **sample data only**: I made up the attacks, then ran them through the real parser, rules and export. The decoy has never been open to the internet.
 
 ```mermaid
 flowchart LR
