@@ -87,7 +87,7 @@ td, tbody th { border-top: 1px solid var(--line); padding: 9px 0; }
 .technique { font-size: 15px; }
 
 .replay { display: grid; grid-template-columns: minmax(230px, 30%) 1fr; border: 1px solid var(--ink); border-radius: 6px; background: #fff; overflow: hidden; }
-.picker { border-right: 1px solid var(--ink); background: var(--tint); }
+.picker { border-right: 1px solid var(--ink); background: var(--tint); max-height: 620px; overflow-y: auto; }
 .picker button { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--rule); padding: 16px 20px; cursor: pointer; }
 .picker button:focus-visible { outline-offset: -3px; }
 .picker b { display: block; font-weight: 600; }
@@ -102,6 +102,8 @@ td, tbody th { border-top: 1px solid var(--line); padding: 9px 0; }
 .transcript li { display: grid; grid-template-columns: 52px 1fr; padding: 5px 0; }
 .transcript time { color: var(--muted); }
 .transcript .command code::before { content: "$ "; color: var(--blue); font-weight: 700; }
+
+.transcript .more { display: block; color: var(--muted); }
 .result { margin-left: 14px; color: var(--muted); font-size: 15px; }
 .accepted .result { color: var(--ink); background: var(--amber); padding: 2px 8px; border-radius: 3px; font-weight: 600; }
 .waiting { visibility: hidden; }
@@ -113,8 +115,6 @@ td, tbody th { border-top: 1px solid var(--line); padding: 9px 0; }
 .stages li { padding: 20px 24px 8px 0; }
 .stages li + li { padding-left: 24px; border-left: 1px solid var(--line); }
 .stages p:last-child { margin-top: 12px; color: #394151; }
-.state { color: var(--muted); }
-.state.done { color: var(--blue); font-weight: 600; }
 .notes ul { list-style-position: outside; padding-left: 20px; margin-top: 12px; }
 .notes li { margin: 8px 0; }
 .end { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: clamp(56px, 7vw, 104px); padding: 26px 0 40px; border-top: 1px solid var(--ink); }

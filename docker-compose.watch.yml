@@ -1,0 +1,90 @@
+# The whole pipeline on your own computer. Use ./start.sh to run it.
+# LOCAL ONLY: read docs/GO-LIVE.md first if you ever want to host the decoy.
+name: sentrynode-decoy
+
+include:
+  - decoy/docker-compose.yml
+
+x-locked-down: &locked-down
+  restart: "no"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  pids_limit: 100
+  tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "2"}
+
+services:
+  # Reads the decoy's log (read-only) and sends events to the private API.
+  collector:
+    <<: *locked-down
+    build: ./agent
+    image: sentrynode-collector:local
+    depends_on: [api]
+    networks: [pipeline]
+    environment:
+      AGENT_ID: local-decoy
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      BACKEND_URL: http://api:8000
+      WATCH_PATHS: "[]"
+      COWRIE_LOG_PATH: /cowrie-logs/cowrie.json
+      COWRIE_STATE_PATH: /app/state/cowrie.json
+    volumes:
+      - cowrie-logs:/cowrie-logs:ro
+      - collector-state:/app/state
+
+  # Stores events and runs the rules. No published port: only the collector can reach it.
+  api:
+    <<: *locked-down
+    build: ./backend
+    image: sentrynode-api:local
+    networks: [pipeline]
+    environment: &api-environment
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      ALERT_DB_PATH: /app/data/sentrynode.sqlite3
+    volumes:
+      - api-data:/app/data
+
+  # Rewrites the preview file every 10 seconds, without the 24-hour delay.
+  preview-export:
+    <<: *locked-down
+    image: sentrynode-api:local
+    pull_policy: never
+    depends_on: [api]
+    network_mode: none
+    environment:
+      ALERT_DB_PATH: /app/data/sentrynode.sqlite3
+    command:
+      - sh
+      - -c
+      - while true; do python -m app.export_public --local-test --out /preview/watch.json; sleep 10; done
+    volumes:
+      - api-data:/app/data
+      - preview:/preview
+
+  # The website, using your local test data in place of the sample file.
+  site:
+    <<: *locked-down
+    image: sentrynode-api:local
+    pull_policy: never
+    depends_on: [preview-export]
+    networks: [web]
+    command: ["python", "-m", "http.server", "8080", "--directory", "/site"]
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - ./watch/site:/site:ro
+      - preview:/site/data:ro
+
+networks:
+  pipeline:
+    internal: true
+  web:
+
+volumes:
+  collector-state:
+  api-data:
+  preview:

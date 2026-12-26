@@ -13,7 +13,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<p class="notice" id="notice"><strong>Sample data.</strong> Every login, address and alert on this page is made up. No real attacks are shown.</p>
+<p class="notice" id="notice"><strong>Sample data.</strong> I made up these attacks to test the detection rules. No real attacks are shown.</p>
 <div class="wrap">
 <header class="top">
   <a class="brand" href="index.html"><img src="icon.svg" alt="" width="34" height="34">SentryNode</a>
@@ -81,12 +81,12 @@
 </section>
 
 <section id="how" class="block">
-  <div class="head"><h2>How it works</h2><p>What runs today, and what I’m building next.</p></div>
+  <div class="head"><h2>How it works</h2><p>All four steps run on my own computer. The decoy isn’t open to the internet.</p></div>
   <ol class="stages">
-    <li><h3>Decoy</h3><p class="state done">Working locally</p><p>Cowrie pretends to be a Linux server. It sits on a sealed network, and an automated check confirms it can’t reach the internet.</p></li>
-    <li><h3>Collector</h3><p class="state">Next</p><p>Reads the decoy’s log and sends each event to a private API. It already handles SSH and nginx logs.</p></li>
-    <li><h3>Detection</h3><p class="state">Planned</p><p>Four rules, each matched to a MITRE ATT&amp;CK technique. The brute force rule already works on normal SSH logs.</p></li>
-    <li><h3>Export</h3><p class="state">Planned</p><p>Removes sensitive details and writes the one file this site reads. The site never contacts the decoy.</p></li>
+    <li><h3>1. Decoy</h3><p>Cowrie pretends to be a Linux server and records what visitors type. It sits on a sealed network, and a test confirms it can’t reach the internet.</p></li>
+    <li><h3>2. Collector</h3><p>Reads the decoy’s log and sends each event to a private API. If a delivery fails, it sends it again. Uncommon passwords are dropped here.</p></li>
+    <li><h3>3. Detection</h3><p>Stores each event once, then checks four rules. Each rule is matched to a MITRE ATT&amp;CK technique.</p></li>
+    <li><h3>4. Export</h3><p>Removes sensitive details and writes the one file this site reads. The site never contacts the decoy or the API.</p></li>
   </ol>
   <div class="pair notes">
     <section><h3>What gets hidden</h3><ul><li>Full IP addresses, and the decoy’s own address</li><li>Uncommon passwords and usernames, which may belong to real people</li><li>Working links to malware</li><li>Anything from the last 24 hours</li></ul></section>

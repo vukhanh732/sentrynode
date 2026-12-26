@@ -36,11 +36,10 @@ def test_sample_data_is_labelled_and_has_no_full_addresses_or_live_links():
     assert not re.search(r"\d+\.\d+\.\d+\.\d+", text) and "http:" not in text and "https:" not in text
 
 
-def test_sample_totals_add_up():
+def test_sample_shows_every_rule():
     data = make_sample.build()
-    attempts = data["totals"]["attempts"]
-    assert attempts == sum(d["attempts"] for d in data["daily"])
-    assert attempts == sum(u["attempts"] for u in data["usernames"]) + data["usernames_hidden"]
+    assert all(rule["alerts"] for rule in data["rules"])
+    assert {rule for session in data["sessions"] for rule in session["alerts"]} == {r["rule"] for r in data["rules"]}
 
 
 @pytest.mark.parametrize("name", ["index.html", "investigations.html"])
