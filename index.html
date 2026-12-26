@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SentryNode Live Attack Watch</title>
+<meta name="description" content="A decoy SSH server, the rules that detect attacks on it, and the investigations that follow. By Vu Luu.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<p class="notice" id="notice"><strong>Sample data.</strong> Every login, address and alert on this page is made up. No real attacks are shown.</p>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="index.html"><img src="icon.svg" alt="" width="34" height="34">SentryNode</a>
+  <nav aria-label="Main">
+    <a href="#dashboard">Dashboard</a>
+    <a href="#sessions">Sessions</a>
+    <a href="investigations.html">Investigations</a>
+    <a href="#how">How it works</a>
+  </nav>
+  <span class="by">Portfolio project · Vu Luu</span>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="pitch">
+    <h1>Leave a door open. <span>Record what happens.</span></h1>
+    <p>A decoy server that looks easy to break into. It records each password and command, so I can practise detecting attacks and explaining them.</p>
+    <div class="actions">
+      <a class="button" href="#sessions">Watch a session</a>
+      <a class="button dark" href="https://github.com/vukhanh732/sentrynode/tree/live-attack-watch">View the code</a>
+    </div>
+  </div>
+  <div class="scene">
+    <ol class="knocks" id="knocks" aria-label="Login attempts from a sample session"></ol>
+    <svg class="door" viewBox="0 0 260 400" aria-hidden="true">
+      <path d="M0 372h260" stroke="#172032" stroke-width="2"/>
+      <path d="M60 372 8 398h150l52-26z" fill="#c9d2ff"/>
+      <path d="M52 372V28h166v344" fill="#172032"/>
+      <path d="M64 372V40h142v332z" fill="#243ed5"/>
+      <g stroke="#a9b8ff" stroke-width="5" stroke-linecap="round"><path d="M150 96h38M150 118h24M150 140h32M150 162h16M150 184h36M150 206h22M150 228h30"/></g>
+      <path d="m64 40 66 26v326l-66-20z" fill="#fafaf7" stroke="#172032" stroke-width="2" stroke-linejoin="round"/>
+      <path d="m76 66 42 16v108l-42-10zM76 206l42 9v124l-42-14z" fill="none" stroke="#b2bbe3" stroke-width="2"/>
+      <circle cx="120" cy="206" r="6" fill="#ffb454" stroke="#172032" stroke-width="2"/>
+    </svg>
+    <p class="caption"><span id="knock-source"></span><span id="knock-result"></span></p>
+  </div>
+</section>
+
+<dl class="figures" id="figures"></dl>
+
+<section id="dashboard" class="block">
+  <div class="head"><h2>Two weeks at the door</h2><p id="range"></p></div>
+  <figure class="daily">
+    <figcaption><h3>Login attempts per day</h3><output id="readout"></output></figcaption>
+    <div class="columns" id="columns" role="group" tabindex="0" aria-label="Login attempts per day. Use the left and right arrow keys to read each day."></div>
+    <details><summary>Show as a table</summary><table id="daily-table"><thead><tr><th scope="col">Date</th><th scope="col">Attempts</th></tr></thead><tbody></tbody></table></details>
+  </figure>
+  <div class="pair">
+    <section><h3>Most tried usernames</h3><table class="bars" id="usernames"><thead><tr><th scope="col">Username</th><th scope="col">Attempts</th></tr></thead><tbody></tbody></table>
+      <p class="small" id="hidden-names"></p></section>
+    <section><h3>Alerts by rule</h3><table class="bars" id="rules"><thead><tr><th scope="col">Rule and ATT&amp;CK technique</th><th scope="col">Alerts</th></tr></thead><tbody></tbody></table></section>
+  </div>
+</section>
+
+<section id="sessions" class="block">
+  <div class="head"><h2>What they typed</h2><p>Pick a session, then replay it. Attacker text is only ever shown as plain text.</p></div>
+  <div class="replay">
+    <div class="picker" id="picker" role="group" aria-label="Sessions"></div>
+    <article class="transcript" aria-labelledby="session-title">
+      <header><div><h3 id="session-title"></h3><p id="session-meta"></p></div><button type="button" class="button" id="play">Replay</button></header>
+      <ol id="steps"></ol>
+      <footer id="session-alerts"></footer>
+    </article>
+  </div>
+</section>
+
+<section id="how" class="block">
+  <div class="head"><h2>How it works</h2><p>What runs today, and what I’m building next.</p></div>
+  <ol class="stages">
+    <li><h3>Decoy</h3><p class="state done">Working locally</p><p>Cowrie pretends to be a Linux server. It sits on a sealed network, and an automated check confirms it can’t reach the internet.</p></li>
+    <li><h3>Collector</h3><p class="state">Next</p><p>Reads the decoy’s log and sends each event to a private API. It already handles SSH and nginx logs.</p></li>
+    <li><h3>Detection</h3><p class="state">Planned</p><p>Four rules, each matched to a MITRE ATT&amp;CK technique. The brute force rule already works on normal SSH logs.</p></li>
+    <li><h3>Export</h3><p class="state">Planned</p><p>Removes sensitive details and writes the one file this site reads. The site never contacts the decoy.</p></li>
+  </ol>
+  <div class="pair notes">
+    <section><h3>What gets hidden</h3><ul><li>Full IP addresses, and the decoy’s own address</li><li>Uncommon passwords and usernames, which may belong to real people</li><li>Working links to malware</li><li>Anything from the last 24 hours</li></ul></section>
+    <section><h3>What this can’t tell you</h3><ul><li>Who is responsible. An address shows where traffic came from, not who sent it.</li><li>How a careful attacker behaves. Most decoy visitors are automated, and some spot a decoy.</li><li>What happens on a real network. This is one server with weak passwords by design.</li></ul></section>
+  </div>
+</section>
+</main>
+<footer class="end"><span>Built by Vu Luu</span><a href="https://github.com/vukhanh732/sentrynode">GitHub</a><a href="https://fielddesk-vu.onrender.com/">Fielddesk</a><a href="https://security-vu.netlify.app/">Portfolio</a></footer>
+</div>
+</body>
+</html>
