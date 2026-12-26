@@ -6,6 +6,19 @@ A Python log collector and FastAPI detection API. SSH failures and suspicious HT
 
 The public demo shows sample alerts and may take time to wake up. To send your own events, run the API locally with an agent token. The Render demo uses temporary storage.
 
+## Live Attack Watch
+
+[Open the site](https://vukhanh732.github.io/sentrynode/). It shows **sample data only**: every login, address and alert is made up.
+
+- `decoy/` runs Cowrie, a decoy SSH server, on a sealed network. Local use only. `decoy/check.sh` tests that it can't reach the internet.
+- `watch/` is the static site. Its sample data comes from `watch/make_sample.py`, and investigations are Markdown files built by `watch/build.py`.
+- The decoy isn't connected to SentryNode or the site yet. The collector, detection rules and export come next.
+
+```bash
+python3 -m http.server 8080 --bind 127.0.0.1 --directory watch/site   # preview the site
+git subtree push --prefix watch/site origin gh-pages                   # publish committed changes
+```
+
 ## Working request path
 
 ```text
