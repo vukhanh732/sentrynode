@@ -8,16 +8,91 @@ The public demo shows sample alerts and may take time to wake up. To send your o
 
 ## Live Attack Watch
 
-[Open the site](https://vukhanh732.github.io/sentrynode/). It shows **sample data only**: every login, address and alert is made up.
+A decoy SSH server records what visitors type, SentryNode detects the attacks, and a static site shows the result.
 
-- `decoy/` runs Cowrie, a decoy SSH server, on a sealed network. Local use only. `decoy/check.sh` tests that it can't reach the internet.
-- `watch/` is the static site. Its sample data comes from `watch/make_sample.py`, and investigations are Markdown files built by `watch/build.py`.
-- The decoy isn't connected to SentryNode or the site yet. The collector, detection rules and export come next.
+[Open the site](https://vukhanh732.github.io/sentrynode/). It shows **sample data only**: I made up the attacks, then ran them through the real parser, rules and export. The decoy has never been open to the internet.
+
+```mermaid
+flowchart LR
+  V[Visitor] -->|port 2222| R[Relay]
+  subgraph sealed [Sealed network: no way out]
+    C[Cowrie decoy]
+  end
+  R --> C
+  C -->|JSON log| L[(Log volume)]
+  L -->|read-only| K[Collector]
+  subgraph private [Private network]
+    K -->|token| A[API and rules]
+    A --> D[(SQLite)]
+  end
+  D --> E[Export: hide, shorten, delay]
+  E -->|one JSON file| S[Static site]
+```
+
+### Run it
+
+You need Docker with Compose 2.20 or later, and an SSH client.
 
 ```bash
-python3 -m http.server 8080 --bind 127.0.0.1 --directory watch/site   # preview the site
-git subtree push --prefix watch/site origin gh-pages                   # publish committed changes
+./start.sh                      # builds, starts and checks that the decoy is sealed
+ssh -p 2222 admin@127.0.0.1     # password: admin
 ```
+
+Type a few commands, then `exit`. About 20 seconds later the session appears at <http://127.0.0.1:8090>. SSH may warn that the host key changed, because the decoy makes new keys when it's recreated.
+
+`./start.sh stop` stops everything and keeps the data. `docker compose -f docker-compose.watch.yml down -v` deletes the data too, including the raw logs.
+
+### Detection rules
+
+| Rule | Fires when | ATT&CK |
+| --- | --- | --- |
+| Brute force | 5 failed passwords from one address in 10 minutes | [T1110.001](https://attack.mitre.org/techniques/T1110/001/) |
+| One source, many usernames | 5 different usernames from one address in 10 minutes | [T1110](https://attack.mitre.org/techniques/T1110/) |
+| Login, then commands | A command runs after a successful login | [T1059.004](https://attack.mitre.org/techniques/T1059/004/) |
+| Attempted download | `wget`, `curl` or similar is tried, or a file is uploaded | [T1105](https://attack.mitre.org/techniques/T1105/) |
+
+Rules use the time an event happened, not when it arrived. A continuing attack updates one alert instead of raising many.
+
+### Threat model
+
+| Risk | What reduces it |
+| --- | --- |
+| Someone breaks out of Cowrie | Its network has no route out. It runs without root, extra privileges, a writable system or the Docker socket. `decoy/check.sh` tests the network. |
+| The decoy is used to attack others | No outbound traffic, and SSH forwarding is off |
+| Someone floods it | Limits on memory, CPU, processes, connections and upload size |
+| Attacker text runs in a visitor's browser | It's added as plain text only, and a Content Security Policy blocks inline scripts |
+| Decoy data leaks through `/api/alerts` | It's kept in separate tables that no API route reads |
+| A real person's password is published | The collector drops passwords that aren't on a short common list, and the export checks again |
+| An odd event stops collection | The collector skips malformed lines and any single event the API rejects |
+| Events are lost or counted twice | The collector saves its place only after delivery, and the API drops repeats |
+
+### Known limits
+
+- The relay isn't sealed. It can reach the internet and this computer, so it's small and never interprets traffic.
+- Redaction can't catch every trick, such as an address built from shell variables. Read each export before publishing it.
+- Cowrie's raw log holds full IP addresses and every password until you delete it. The private database holds full IP addresses and commands.
+- Nothing deletes old data automatically, and a long flood could fill the disk.
+- An attacker who changes address often won't trigger the two rules that count by address.
+- Cowrie is a simulation, and some attackers will recognise it.
+- SFTP uploads are recorded, but appear to fail for the visitor. I haven't found out why.
+- An IP address shows where traffic came from, not who sent it.
+
+Read [docs/GO-LIVE.md](docs/GO-LIVE.md) before hosting the decoy anywhere.
+
+### Work on it
+
+```bash
+pip install -r backend/requirements.txt -r agent/requirements.txt -r watch/requirements.txt
+(cd backend && python -m pytest tests/unit -q)
+(cd agent && python -m pytest tests -q)
+python -m pytest watch/tests -q
+
+python watch/make_sample.py     # rebuild the sample data
+python watch/build.py           # rebuild the investigations page
+git subtree push --prefix watch/site origin gh-pages   # publish committed changes
+```
+
+To write an investigation, copy `watch/investigations/_template.md`, remove the underscore from its name, fill it in and run `watch/build.py`.
 
 ## Working request path
 
@@ -88,7 +163,7 @@ The shipper retries the same payload after temporary failures:
 | More than 500 events | Send sequential chunks, stopping if a chunk fails |
 | Task cancellation | Propagate cancellation |
 
-There is no disk spool. Batches can be lost after retries or duplicated after an ambiguous timeout. The API rejects missing or invalid agent tokens.
+For SSH and nginx logs there is no disk spool. Batches can be lost after retries or duplicated after an ambiguous timeout. The API rejects missing or invalid agent tokens.
 
 ## Verify
 
