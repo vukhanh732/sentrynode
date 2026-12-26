@@ -8,6 +8,7 @@ from pydantic import BaseModel, field_validator
 from app.limiter import limiter
 from app.services.detector import DetectionEngine
 from app.services.alert_store import AlertStore
+from app.services.cowrie_store import CowrieStore, validate_cowrie_event
 from app.config import get_settings
 
 router = APIRouter()
@@ -19,6 +20,9 @@ engine = DetectionEngine(
     http_failure_threshold=20,
     alert_store=AlertStore(get_settings().alert_db_path),
 )
+
+# Decoy data goes here and nowhere else. No API route reads it.
+cowrie_store = CowrieStore(get_settings().alert_db_path)
 
 MAX_BATCH_EVENTS = 500
 
@@ -35,6 +39,9 @@ class LogBatch(BaseModel):
             # Keep the existing explicit 413 response in the route for oversized batches.
             return events
         for event in events:
+            if event.get("source") == "cowrie":
+                validate_cowrie_event(event)
+                continue
             for key in ("source", "srcip", "eventtype", "httppath", "httpmethod"):
                 value = event.get(key)
                 if value is not None and (not isinstance(value, str) or len(value) > 2048):
@@ -61,7 +68,11 @@ async def ingest_logs(
             detail=f"Batch too large: max {MAX_BATCH_EVENTS} events per request",
         )
     try:
-        engine.process_events(payload.events)
+        # Decoy events first: they are safe to repeat if a later step fails.
+        cowrie_events = [event for event in payload.events if event.get("source") == "cowrie"]
+        if cowrie_events:
+            cowrie_store.add(cowrie_events)
+        engine.process_events([event for event in payload.events if event.get("source") != "cowrie"])
     except sqlite3.Error as exc:
         raise HTTPException(status_code=503, detail="Alert storage unavailable") from exc
     return {"status": "accepted", "eventcount": len(payload.events)}
