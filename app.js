@@ -20,7 +20,7 @@ const day = (iso, options) => new Date(iso).toLocaleDateString("en-AU", { timeZo
 const long = { weekday: "short", day: "numeric", month: "short" };
 
 const NOTICES = {
-  sample: ["Sample data.", "Every login, address and alert on this page is made up. No real attacks are shown."],
+  sample: ["Sample data.", "I made up these attacks to test the detection rules. No real attacks are shown."],
   "local-test": ["Local test data.", "These are my own logins to the decoy on my own computer. Not for publishing."],
   live: ["Recorded data.", "Delayed by at least 24 hours, with sensitive details removed."],
 };
@@ -95,10 +95,10 @@ function barRow(label, value, max) {
   return row;
 }
 
-function showUsernames(names, hidden) {
+function showUsernames(names, other, hidden) {
   const max = Math.max(...names.map((n) => n.attempts), 1);
   $("usernames").tBodies[0].replaceChildren(...names.map((n) => barRow(el("code", "", n.name), n.attempts, max)));
-  $("hidden-names").textContent = `${number(hidden)} more attempts used uncommon usernames, which are hidden.`;
+  $("hidden-names").textContent = `${number(other)} more attempts used other common usernames. ${number(hidden)} used uncommon ones, which are hidden.`;
 }
 
 function techniqueLink(rule) {
@@ -131,7 +131,9 @@ function stepNode(step) {
     if (step.accepted) item.classList.add("accepted");
     body.append(hiddenOr(step.username), " / ", hiddenOr(step.password), el("span", "result", step.accepted ? "Accepted" : "Rejected"));
   } else if (step.kind === "download") {
-    body.append("Download blocked: ", el("code", "", step.text));
+    body.append("Tried to download: ", el("code", "", step.text));
+  } else if (step.kind === "upload") {
+    body.append("Uploaded a file: ", el("code", "", step.text));
   } else {
     body.append(el("code", "", step.text));
   }
@@ -167,6 +169,7 @@ function showSessions(sessions, rules) {
     const time = new Date(s.started_at).toLocaleTimeString("en-AU", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hour12: false });
     $("session-meta").textContent = clean(`${s.source} · ${day(s.started_at, long)}, ${time} UTC · ${s.duration_s} seconds`);
     $("steps").replaceChildren(...s.steps.map(stepNode));
+    if (s.steps_omitted) $("steps").append(el("li", "more", `${number(s.steps_omitted)} more steps not shown`));
     const alerts = s.alerts.map((a) => el("span", "alert", names.get(a) || a));
     $("session-alerts").replaceChildren(el("b", "", alerts.length ? "Alerts raised" : "No alerts raised"), ...alerts);
   }
@@ -183,7 +186,9 @@ function showSessions(sessions, rules) {
     });
   });
   $("picker").replaceChildren(...buttons);
-  if (sessions.length) select(sessions[0], buttons[0]);
+  // Open on the session that raised the most alerts.
+  const first = sessions.reduce((best, s, i) => (s.alerts.length > sessions[best].alerts.length ? i : best), 0);
+  if (sessions.length) select(sessions[first], buttons[first]);
 }
 
 function showDoor(sessions) {
@@ -210,7 +215,7 @@ async function start() {
     showDoor(data.sessions);
     showFigures(data.totals);
     showDaily(data.daily);
-    showUsernames(data.usernames, data.usernames_hidden);
+    showUsernames(data.usernames, data.usernames_other, data.usernames_hidden);
     showRules(data.rules);
     showSessions(data.sessions, data.rules);
   } catch (error) {
