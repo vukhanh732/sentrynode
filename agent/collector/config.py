@@ -28,6 +28,10 @@ class AgentConfig(BaseSettings):
         "/var/log/nginx/access.log",
     ]
     
+    # Cowrie decoy log. Empty means off.
+    cowrie_log_path: str = ""
+    cowrie_state_path: str = "state/cowrie.json"
+    
     # Buffering
     buffer_size: int = 100  # Lines before flush
     flush_interval_seconds: int = 5

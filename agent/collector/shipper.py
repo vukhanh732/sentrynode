@@ -16,6 +16,7 @@ class LogShipper:
         self.max_retries = 5
         self.backoff_base = 2
         self.retry_count = 0
+        self.last_status: Optional[int] = None  # HTTP status of the latest attempt
 
     async def connect(self):
         self.http_client = httpx.AsyncClient(timeout=30.0, limits=httpx.Limits(max_connections=5))
@@ -44,11 +45,13 @@ class LogShipper:
             for attempt in range(self.max_retries + 1):
                 self.retry_count = attempt
                 response = None
+                self.last_status = None
                 try:
                     response = await self.http_client.post(
                         self.config.backend_url.rstrip('/') + '/api/logs', json=payload,
                         headers={'User-Agent': f'SentryNode-Agent/{self.config.agent_version}',
                                  'X-Agent-Token': self.config.agent_token})
+                    self.last_status = response.status_code
                     response.raise_for_status()
                     delivered = True
                     break

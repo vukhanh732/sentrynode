@@ -19,7 +19,7 @@ services:
       DEMOMODE: ${DEMOMODE:-false}
       CORSORIGINS: ${CORSORIGINS:-}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       redis:
         condition: service_healthy
@@ -33,7 +33,7 @@ services:
     image: redis:7-alpine
     container_name: sentrynode-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data

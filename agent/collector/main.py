@@ -7,6 +7,8 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 from .config import AgentConfig, get_agent_config
+from .cowrie_parser import parse_cowrie_line
+from .durable_tailer import DurableTailer, make_deliver
 from .file_watcher import FileWatcher
 from .shipper import LogShipper
 from .utils import setup_json_logger
@@ -27,6 +29,8 @@ class LogCollectorAgent:
         
         self.file_watcher: Optional[FileWatcher] = None
         self.shipper: Optional[LogShipper] = None
+        self.cowrie_tailer: Optional[DurableTailer] = None
+        self.cowrie_shipper: Optional[LogShipper] = None
         self._running = False
     
     async def initialize(self) -> None:
@@ -47,6 +51,17 @@ class LogCollectorAgent:
                 flush_interval_seconds=self.config.flush_interval_seconds,
             )
             
+            if self.config.cowrie_log_path:
+                self.cowrie_shipper = LogShipper(self.config)
+                await self.cowrie_shipper.connect()
+                self.cowrie_tailer = DurableTailer(
+                    path=self.config.cowrie_log_path,
+                    state_path=self.config.cowrie_state_path,
+                    parse=parse_cowrie_line,
+                    deliver=make_deliver(self.cowrie_shipper, self.logger),
+                    logger=self.logger,
+                )
+            
             self.logger.info(f"Agent initialized successfully")
             self._running = True
         
@@ -60,7 +75,10 @@ class LogCollectorAgent:
             await self.initialize()
         
         try:
-            await self.file_watcher.start()
+            if self.cowrie_tailer:
+                await asyncio.gather(self.file_watcher.start(), self.cowrie_tailer.start())
+            else:
+                await self.file_watcher.start()
         except KeyboardInterrupt:
             self.logger.info("Shutting down...")
             await self.stop()
@@ -195,8 +213,14 @@ class LogCollectorAgent:
         if self.file_watcher:
             await self.file_watcher.stop()
         
+        if self.cowrie_tailer:
+            self.cowrie_tailer.stop()
+        
         if self.shipper:
             await self.shipper.disconnect()
+        
+        if self.cowrie_shipper:
+            await self.cowrie_shipper.disconnect()
         
         self.logger.info("Agent stopped")
 

@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 # Create non-root user
 RUN useradd -m -u 1000 sentrynode && \
-    mkdir -p /app && \
+    mkdir -p /app/state && \
     chown -R sentrynode:sentrynode /app
 
 WORKDIR /app

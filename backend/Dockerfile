@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --user --no-cache-dir -r requirements.txt
 
 FROM python:3.11-slim
-RUN useradd -m -u 1000 sentrynode && mkdir -p /app && chown -R sentrynode:sentrynode /app
+RUN useradd -m -u 1000 sentrynode && mkdir -p /app/data /preview && chown sentrynode:sentrynode /preview && chown -R sentrynode:sentrynode /app
 WORKDIR /app
 COPY --from=builder /root/.local /home/sentrynode/.local
 COPY --chown=sentrynode:sentrynode . .
