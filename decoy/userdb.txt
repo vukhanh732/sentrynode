@@ -1,0 +1,8 @@
+# Logins the decoy accepts. Format: username:unused:password
+# First match wins. Anything not listed is rejected.
+#
+# Cowrie's own default list accepts almost any password first time, which
+# would leave the brute force rule with hardly any failures to count.
+root:x:admin
+root:x:password
+admin:x:admin

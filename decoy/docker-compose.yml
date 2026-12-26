@@ -1,0 +1,82 @@
+# LOCAL ONLY. Read docs/GO-LIVE.md before changing any address in this file.
+name: sentrynode-decoy
+
+services:
+  # The only door in. It passes visitors to Cowrie and does nothing else.
+  relay:
+    image: sentrynode-decoy:3.1.13
+    pull_policy: never
+    restart: "no"
+    depends_on: [cowrie]
+    command: ["/relay/relay.py"]
+    ports:
+      - "127.0.0.1:2222:2222"
+    networks: [front, sealed]
+    user: "999:999"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    pids_limit: 20
+    tmpfs:
+      # The image declares these two folders as volumes. Keep them empty.
+      - /cowrie/cowrie-git/var:size=1m,noexec,nosuid,nodev
+      - /cowrie/cowrie-git/etc:size=1m,noexec,nosuid,nodev
+    logging:
+      driver: json-file
+      options: {max-size: "1m", max-file: "2"}
+
+  # The decoy. No published ports, and its only network has no way out.
+  cowrie:
+    build: .
+    image: sentrynode-decoy:3.1.13
+    restart: "no"
+    networks: [sealed]
+    environment:
+      # Without a name, Cowrie logs the server's own IP address as the sensor.
+      COWRIE_HONEYPOT_SENSOR_NAME: decoy-01
+      COWRIE_HONEYPOT_ETC_PATH: /cowrie/decoy-etc
+      COWRIE_HONEYPOT_LOGTYPE: rotating
+      COWRIE_HONEYPOT_DOWNLOAD_LIMIT_SIZE: "1048576"
+      COWRIE_OUTPUT_JSONLOG_ENABLED: "true"
+      # "haproxy" makes Cowrie read the visitor's address from the relay.
+      COWRIE_SSH_LISTEN_ENDPOINTS: "haproxy:tcp:2222:interface=0.0.0.0"
+      COWRIE_SSH_FORWARDING: "false"
+      COWRIE_TELNET_ENABLED: "false"
+    user: "999:999"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.5
+    pids_limit: 100
+    volumes:
+      # The only storage that survives a restart.
+      - cowrie-logs:/cowrie/cowrie-git/var/log/cowrie
+    tmpfs:
+      # Memory only, so anything an attacker uploads is gone after a restart.
+      - /cowrie/cowrie-git/var:uid=999,gid=999,mode=0755,size=1m,noexec,nosuid,nodev
+      - /cowrie/cowrie-git/var/lib/cowrie:uid=999,gid=999,mode=0755,size=1m,noexec,nosuid,nodev
+      # Cowrie doesn't create these two itself, and drops the session without them.
+      - /cowrie/cowrie-git/var/lib/cowrie/downloads:uid=999,gid=999,mode=0700,size=32m,noexec,nosuid,nodev
+      - /cowrie/cowrie-git/var/lib/cowrie/tty:uid=999,gid=999,mode=0700,size=16m,noexec,nosuid,nodev
+      - /cowrie/cowrie-git/etc:uid=999,gid=999,mode=0755,size=1m,noexec,nosuid,nodev
+      - /tmp:uid=999,gid=999,mode=0700,size=16m,noexec,nosuid,nodev
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+
+networks:
+  front:
+  sealed:
+    # internal: Docker adds no route to the internet and no outside DNS.
+    internal: true
+    driver_opts:
+      # isolated: this computer gets no address on the network either.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+volumes:
+  cowrie-logs:
